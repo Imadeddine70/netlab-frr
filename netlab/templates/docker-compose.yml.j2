@@ -1,0 +1,51 @@
+# Fichier généré par netlab depuis topology.yml : ne pas éditer à la main.
+name: {{ project }}
+
+services:
+{% for r in routers %}
+  {{ r.name }}:
+    image: {{ frr_image }}
+    container_name: {{ r.name }}
+    hostname: {{ r.name }}
+    entrypoint: ["/bin/sh", "/templates/entry.sh"]
+    environment:
+      LOOPBACKS: "{{ r.loopbacks | join(' ') }}"
+    cap_add: [NET_ADMIN, NET_RAW, SYS_ADMIN]
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    volumes:
+      - ./{{ r.name }}/frr.conf.tpl:/templates/frr.conf.tpl:ro
+      - ./common/daemons:/templates/daemons:ro
+      - ./common/vtysh.conf:/templates/vtysh.conf:ro
+      - ./common/entry.sh:/templates/entry.sh:ro
+    networks:
+{% for i in r.ifaces %}
+      {{ i.link }}:
+        ipv4_address: {{ i.ip }}
+{% endfor %}
+
+{% endfor %}
+{% for h in hosts %}
+  {{ h.name }}:
+    image: {{ host_image }}
+    container_name: {{ h.name }}
+    hostname: {{ h.name }}
+    cap_add: [NET_ADMIN]
+    command: ["/bin/sh", "-c", "ip route replace default via {{ h.gateway }} && exec sleep infinity"]
+    networks:
+{% for i in h.ifaces %}
+      {{ i.link }}:
+        ipv4_address: {{ i.ip }}
+{% endfor %}
+
+{% endfor %}
+networks:
+{% for l in links %}
+  {{ l.name }}:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: {{ l.subnet }}
+          gateway: {{ l.gateway }}
+{% endfor %}

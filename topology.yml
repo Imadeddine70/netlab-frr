@@ -1,0 +1,41 @@
+# Description unique du réseau. Tout le reste (configs FRR, docker compose) en est généré.
+project: netlab
+frr_image: quay.io/frrouting/frr:10.2.1
+host_image: nicolaka/netshoot:latest
+
+ospf:
+  area: 0
+  hello_multiplier: 3        # avec "dead-interval minimal" : dead = 1 s, hello = 333 ms
+
+bgp:
+  site_asn: 65001
+  site_prefix: 10.0.0.0/16   # préfixe agrégé annoncé au "fournisseur d'accès"
+
+routers:
+  ra:  {router_id: 1.1.1.1, asn: 65001}
+  rb:  {router_id: 2.2.2.2, asn: 65001}
+  rc:  {router_id: 3.3.3.3, asn: 65001}
+  isp: {router_id: 9.9.9.9, asn: 65000, extra_loopbacks: [203.0.113.1/32]}
+
+hosts:
+  hosta: {gateway: 10.0.1.254}
+  hostb: {gateway: 10.0.2.254}
+
+# Convention : chaque sous-réseau réserve sa première adresse (.1) à la passerelle Docker.
+links:
+  - {name: ra-rb, type: ospf, cost: 10, subnet: 10.255.1.0/29, ends: {ra: 10.255.1.2, rb: 10.255.1.3}}
+  - {name: ra-rc, type: ospf, cost: 20, subnet: 10.255.2.0/29, ends: {ra: 10.255.2.2, rc: 10.255.2.3}}
+  - {name: rc-rb, type: ospf, cost: 20, subnet: 10.255.3.0/29, ends: {rc: 10.255.3.2, rb: 10.255.3.3}}
+  - {name: isp-ra, type: ebgp, subnet: 198.51.100.0/29, ends: {isp: 198.51.100.2, ra: 198.51.100.3}}
+  - {name: isp-rb, type: ebgp, subnet: 198.51.100.8/29, ends: {isp: 198.51.100.10, rb: 198.51.100.11}}
+  - {name: lan-a, type: lan, subnet: 10.0.1.0/24, ends: {ra: 10.0.1.254, hosta: 10.0.1.10}}
+  - {name: lan-b, type: lan, subnet: 10.0.2.0/24, ends: {rb: 10.0.2.254, hostb: 10.0.2.10}}
+
+scenarios:
+  converge:
+    src_host: hosta
+    dst_host: hostb
+    observe_router: ra
+    cut_link: ra-rb
+    cut_on: ra
+  internet_target: 203.0.113.1

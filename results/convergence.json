@@ -1,0 +1,48 @@
+{
+  "link_cut": "ra-rb",
+  "silent": {
+    "description": "paquets \u00e9mis jet\u00e9s par iptables (panne silencieuse, vue par les timers)",
+    "ping_interval_s": 0.1,
+    "runs": [
+      {
+        "run": 1,
+        "lost_forward": 6,
+        "lost_reverse": 6,
+        "outage_s": 0.6,
+        "nexthop_before": [
+          "10.255.1.3"
+        ],
+        "nexthop_after": [
+          "10.255.2.3"
+        ]
+      },
+      {
+        "run": 2,
+        "lost_forward": 8,
+        "lost_reverse": 7,
+        "outage_s": 0.8,
+        "nexthop_before": [
+          "10.255.1.3"
+        ],
+        "nexthop_after": [
+          "10.255.2.3"
+        ]
+      },
+      {
+        "run": 3,
+        "lost_forward": 8,
+        "lost_reverse": 8,
+        "outage_s": 0.8,
+        "nexthop_before": [
+          "10.255.1.3"
+        ],
+        "nexthop_after": [
+          "10.255.2.3"
+        ]
+      }
+    ],
+    "min_s": 0.6,
+    "median_s": 0.8,
+    "max_s": 0.8
+  }
+}

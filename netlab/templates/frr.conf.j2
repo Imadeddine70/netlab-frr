@@ -1,0 +1,92 @@
+! Fichier généré par netlab depuis topology.yml : ne pas éditer à la main.
+! Les repères @IF(ip)@ sont remplacés par le nom d'interface au démarrage (entry.sh).
+frr defaults traditional
+hostname {{ name }}
+log stdout
+!
+{% for i in ospf_ifaces %}
+interface @IF({{ i.ip }})@
+ description {{ i.link }}
+ ip ospf area {{ ospf.area }}
+{% if i.type == "ospf" %}
+ ip ospf network point-to-multipoint non-broadcast
+ ip ospf cost {{ i.cost }}
+ ip ospf dead-interval minimal hello-multiplier {{ ospf.hello_multiplier }}
+{% else %}
+ ip ospf passive
+{% endif %}
+exit
+!
+{% endfor %}
+{% if runs_ospf %}
+interface lo
+ ip ospf area {{ ospf.area }}
+exit
+!
+router ospf
+ ospf router-id {{ router_id }}
+ log-adjacency-changes
+ timers throttle spf 10 50 500
+ timers lsa min-arrival 50
+{% for i in ospf_ifaces if i.type == "ospf" %}
+ neighbor {{ i.peer_ip }}
+{% endfor %}
+{% if is_border %}
+ default-information originate metric-type 1
+{% endif %}
+exit
+!
+{% endif %}
+{% if is_border %}
+! Route "trou noir" : permet d'annoncer l'agrégat en BGP même si une partie est injoignable.
+ip route {{ site_prefix }} blackhole
+!
+ip prefix-list SITE-OUT seq 5 permit {{ site_prefix }}
+ip prefix-list DEFAULT-IN seq 5 permit 0.0.0.0/0
+!
+router bgp {{ asn }}
+ bgp router-id {{ router_id }}
+ no bgp ebgp-requires-policy
+{% for n in ebgp %}
+ neighbor {{ n.peer_ip }} remote-as {{ n.peer_asn }}
+ neighbor {{ n.peer_ip }} description {{ n.peer }}
+ neighbor {{ n.peer_ip }} timers 3 9
+{% endfor %}
+ !
+ address-family ipv4 unicast
+  network {{ site_prefix }}
+{% for n in ebgp %}
+  neighbor {{ n.peer_ip }} prefix-list DEFAULT-IN in
+  neighbor {{ n.peer_ip }} prefix-list SITE-OUT out
+{% endfor %}
+ exit-address-family
+exit
+!
+{% endif %}
+{% if is_isp %}
+ip route 0.0.0.0/0 blackhole
+!
+ip prefix-list SITE-IN seq 5 permit {{ site_prefix }}
+ip prefix-list DEFAULT-OUT seq 5 permit 0.0.0.0/0
+!
+router bgp {{ asn }}
+ bgp router-id {{ router_id }}
+ no bgp ebgp-requires-policy
+{% for n in ebgp %}
+ neighbor {{ n.peer_ip }} remote-as {{ n.peer_asn }}
+ neighbor {{ n.peer_ip }} description {{ n.peer }}
+ neighbor {{ n.peer_ip }} timers 3 9
+{% endfor %}
+ !
+ address-family ipv4 unicast
+  network 0.0.0.0/0
+{% for n in ebgp %}
+  neighbor {{ n.peer_ip }} prefix-list SITE-IN in
+  neighbor {{ n.peer_ip }} prefix-list DEFAULT-OUT out
+{% endfor %}
+ exit-address-family
+exit
+!
+{% endif %}
+line vty
+!
